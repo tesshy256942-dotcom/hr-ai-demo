@@ -1,0 +1,2043 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人事AIアシスタント | HRS</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Meiryo', 'Yu Gothic', sans-serif;
+  background: #f0f4f8;
+  color: #1e293b;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Header ── */
+.header {
+  background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
+  color: white;
+  padding: 0 24px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 2px 12px rgba(30,58,138,0.3);
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.header-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.logo-icon {
+  width: 32px; height: 32px;
+  background: rgba(255,255,255,0.2);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.logo-badge {
+  background: #60a5fa;
+  color: #1e3a8a;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.header-nav { display: flex; gap: 2px; }
+
+.nav-btn {
+  background: transparent;
+  border: none;
+  color: rgba(255,255,255,0.65);
+  padding: 7px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s;
+  font-family: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.nav-btn:hover { background: rgba(255,255,255,0.12); color: white; }
+.nav-btn.active { background: rgba(255,255,255,0.22); color: white; font-weight: 700; }
+
+.nav-badge {
+  background: #ef4444;
+  color: white;
+  border-radius: 10px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.header-user {
+  font-size: 13px;
+  opacity: 0.8;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* ── Screens ── */
+.screen { display: none; flex: 1; min-height: 0; }
+.screen.active { display: flex; flex-direction: column; overflow: hidden; }
+
+/* ══════════════════════════
+   CHAT SCREEN
+══════════════════════════ */
+.chat-container { display: flex; flex: 1; min-height: 0; }
+.chat-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scroll-behavior: smooth;
+}
+
+.message {
+  display: flex;
+  gap: 12px;
+  max-width: 84%;
+  animation: fadeUp 0.3s ease both;
+}
+.message.user { align-self: flex-end; flex-direction: row-reverse; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.message-avatar {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.ai-avatar   { background: #1e40af; color: white; }
+.user-avatar { background: #e2e8f0; color: #64748b; }
+
+.message-content { display: flex; flex-direction: column; }
+
+.message-bubble {
+  padding: 12px 16px;
+  border-radius: 18px;
+  font-size: 14px;
+  line-height: 1.75;
+}
+.message.ai   .message-bubble { background: white; box-shadow: 0 1px 4px rgba(0,0,0,0.08); border-top-left-radius: 4px; }
+.message.user .message-bubble { background: #1e40af; color: white; border-top-right-radius: 4px; }
+
+.message-source {
+  margin-top: 7px;
+  padding: 6px 12px;
+  background: #eff6ff;
+  border-left: 3px solid #1e40af;
+  border-radius: 0 6px 6px 0;
+  font-size: 12px;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.message-meta {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 5px;
+}
+.message.user .message-meta { text-align: right; }
+
+/* Feedback buttons */
+.feedback-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  align-items: center;
+}
+.feedback-btn {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.feedback-btn:hover { background: #e2e8f0; color: #1e293b; }
+.feedback-btn.selected-good { background: #dcfce7; border-color: #86efac; color: #166534; }
+.feedback-btn.selected-bad  { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+.feedback-thanks { font-size: 11px; color: #10b981; font-weight: 500; }
+
+/* Typing indicator */
+.typing-indicator { display: flex; gap: 5px; align-items: center; padding: 4px 0; }
+.typing-dot {
+  width: 8px; height: 8px;
+  background: #94a3b8;
+  border-radius: 50%;
+  animation: bounce 1.4s infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes bounce {
+  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-5px); }
+}
+
+/* Chat Input */
+.chat-input-area {
+  padding: 12px 24px 16px;
+  background: white;
+  border-top: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.chat-suggestions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.suggest-label { font-size: 11px; color: #94a3b8; white-space: nowrap; }
+.suggestion-chip {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  padding: 4px 12px;
+  border-radius: 16px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.suggestion-chip:hover { background: #dbeafe; }
+
+.chat-input-row { display: flex; gap: 10px; }
+
+.chat-input {
+  flex: 1;
+  padding: 11px 18px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 24px;
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  transition: all 0.2s;
+  background: #f8fafc;
+}
+.chat-input:focus { border-color: #1e40af; background: white; box-shadow: 0 0 0 3px rgba(30,64,175,0.1); }
+
+.send-btn {
+  background: #1e40af;
+  color: white;
+  border: none;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+.send-btn:hover { background: #1d4ed8; transform: scale(1.06); }
+
+/* Chat Sidebar */
+.chat-sidebar {
+  width: 264px;
+  background: #f8fafc;
+  border-left: 1px solid #e2e8f0;
+  padding: 18px 16px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.sidebar-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 12px;
+}
+
+.ref-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 13px;
+  margin-bottom: 10px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+.ref-name    { font-size: 13px; font-weight: 700; color: #1e293b; margin-bottom: 3px; }
+.ref-article { font-size: 12px; color: #1e40af; font-weight: 600; margin-bottom: 7px; }
+.ref-summary { font-size: 12px; color: #64748b; line-height: 1.5; }
+
+.confidence-bar { margin-top: 10px; }
+.confidence-label {
+  font-size: 11px; color: #94a3b8;
+  display: flex; justify-content: space-between;
+  margin-bottom: 4px;
+}
+.confidence-track { background: #e2e8f0; border-radius: 4px; height: 6px; }
+.confidence-fill {
+  background: linear-gradient(90deg, #10b981, #34d399);
+  height: 6px; border-radius: 4px;
+  transition: width 0.6s ease;
+}
+
+.sidebar-stats {
+  margin-top: 14px;
+  padding: 12px;
+  background: #1e40af;
+  border-radius: 10px;
+  color: white;
+}
+.sidebar-stats-title { font-size: 11px; opacity: 0.7; margin-bottom: 8px; }
+.sidebar-stat-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+.sidebar-stat-val { font-weight: 700; }
+
+/* ══════════════════════════
+   REGULATIONS SCREEN
+══════════════════════════ */
+.regulations-container {
+  display: flex; flex-direction: column;
+  width: 100%; padding: 24px; overflow-y: auto;
+  flex: 1; min-height: 0;
+}
+
+.stats-row { display: flex; gap: 14px; margin-bottom: 22px; flex-wrap: wrap; }
+
+.stat-card {
+  flex: 1; min-width: 140px;
+  background: white;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+  text-align: center;
+}
+.stat-number { font-size: 36px; font-weight: 800; color: #1e40af; line-height: 1; }
+.stat-label  { font-size: 12px; color: #64748b; margin-top: 6px; }
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.section-title { font-size: 15px; font-weight: 700; color: #1e293b; }
+
+.reg-table {
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+  overflow: hidden;
+}
+.reg-table-header {
+  display: grid;
+  grid-template-columns: 1fr 120px 140px;
+  padding: 10px 20px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 11px; font-weight: 700; color: #94a3b8;
+  text-transform: uppercase; letter-spacing: 0.05em;
+  gap: 12px;
+}
+.reg-row {
+  display: grid;
+  grid-template-columns: 1fr 120px 140px;
+  align-items: center;
+  padding: 13px 20px;
+  border-bottom: 1px solid #f1f5f9;
+  gap: 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.reg-row:last-child { border-bottom: none; }
+.reg-row:hover { background: #f8fafc; }
+
+.reg-name { font-size: 14px; font-weight: 500; }
+.reg-date  { font-size: 12px; color: #94a3b8; }
+
+.status-badge {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 12px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 4px;
+  width: fit-content;
+}
+.status-latest   { background: #dcfce7; color: #166534; }
+.status-warning  { background: #fef9c3; color: #854d0e; }
+.status-updating { background: #dbeafe; color: #1e40af; }
+
+/* ══════════════════════════
+   ALERTS SCREEN
+══════════════════════════ */
+.alerts-container {
+  display: flex; flex-direction: column;
+  width: 100%; padding: 24px; overflow-y: auto;
+  flex: 1; min-height: 0;
+}
+
+.alert-card {
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+  margin-bottom: 14px;
+  overflow: hidden;
+  border-left: 4px solid #e2e8f0;
+  transition: box-shadow 0.2s;
+}
+.alert-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+.alert-card.urgent { border-left-color: #ef4444; }
+.alert-card.medium { border-left-color: #f59e0b; }
+.alert-card.done   { border-left-color: #10b981; opacity: 0.65; }
+
+.alert-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 13px 20px;
+  border-bottom: 1px solid #f1f5f9;
+}
+.alert-level {
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 11px; font-weight: 700;
+  white-space: nowrap;
+}
+.level-high   { background: #fee2e2; color: #991b1b; }
+.level-medium { background: #fef3c7; color: #92400e; }
+.level-low    { background: #dcfce7; color: #166534; }
+
+.alert-title { flex: 1; font-size: 14px; font-weight: 700; color: #1e293b; }
+.alert-date  { font-size: 11px; color: #94a3b8; white-space: nowrap; }
+
+.alert-body { padding: 13px 20px; }
+.alert-source { font-size: 12px; color: #64748b; margin-bottom: 8px; }
+.alert-desc   { font-size: 13px; color: #475569; line-height: 1.7; margin-bottom: 11px; }
+
+.alert-affected {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 13px; align-items: center;
+}
+.affected-label { font-size: 11px; color: #94a3b8; }
+.affected-tag {
+  background: #eff6ff; border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  padding: 3px 10px; border-radius: 12px;
+  font-size: 12px; font-weight: 500;
+}
+
+.alert-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+  margin-top: 4px;
+}
+.alert-actions-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.action-status { font-size: 13px; font-weight: 600; }
+.status-done     { color: #10b981; }
+.status-progress { color: #f59e0b; }
+.status-pending  { color: #ef4444; }
+
+.btn-group { display: flex; gap: 8px; }
+
+.action-btn {
+  background: #1e40af; color: white;
+  border: none;
+  padding: 8px 14px; border-radius: 8px;
+  font-size: 12px; cursor: pointer;
+  font-family: inherit; font-weight: 600;
+  transition: all 0.15s;
+}
+.action-btn:hover { background: #1d4ed8; }
+.action-btn.secondary {
+  background: white; color: #1e40af;
+  border: 1.5px solid #bfdbfe;
+}
+.action-btn.secondary:hover { background: #eff6ff; }
+
+/* ══════════════════════════
+   DASHBOARD SCREEN (NEW)
+══════════════════════════ */
+.dashboard-container {
+  display: flex; flex-direction: column;
+  width: 100%; padding: 24px; overflow-y: auto;
+  gap: 20px; flex: 1; min-height: 0;
+}
+
+.dashboard-hero {
+  background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 60%, #2563eb 100%);
+  border-radius: 16px;
+  padding: 28px 32px;
+  color: white;
+  display: flex;
+  gap: 0;
+}
+
+.hero-kpi {
+  flex: 1;
+  text-align: center;
+  position: relative;
+}
+.hero-kpi + .hero-kpi::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 10%; height: 80%;
+  width: 1px;
+  background: rgba(255,255,255,0.2);
+}
+
+.kpi-value {
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.kpi-unit  { font-size: 18px; font-weight: 600; opacity: 0.8; }
+.kpi-label { font-size: 12px; opacity: 0.7; margin-top: 6px; letter-spacing: 0.05em; }
+.kpi-sub   { font-size: 11px; opacity: 0.55; margin-top: 3px; }
+
+.dashboard-row { display: flex; gap: 16px; }
+
+.dash-card {
+  flex: 1;
+  background: white;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+}
+.dash-card-title {
+  font-size: 13px; font-weight: 700; color: #64748b;
+  margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+
+/* Before/After comparison */
+.ba-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ba-table th {
+  padding: 8px 12px;
+  background: #f8fafc;
+  font-size: 11px; font-weight: 700; color: #94a3b8;
+  text-align: left; text-transform: uppercase;
+}
+.ba-table td { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; }
+.ba-table tr:last-child td { border-bottom: none; }
+.ba-label { font-weight: 600; color: #374151; }
+.ba-before { color: #ef4444; font-weight: 600; }
+.ba-after  { color: #10b981; font-weight: 700; }
+.ba-arrow  { color: #94a3b8; text-align: center; }
+
+/* Bar chart */
+.bar-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 120px;
+  padding-bottom: 24px;
+  position: relative;
+}
+.bar-chart::after {
+  content: '';
+  position: absolute;
+  bottom: 24px; left: 0; right: 0;
+  height: 1px;
+  background: #e2e8f0;
+}
+.bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  justify-content: flex-end;
+}
+.bar {
+  width: 100%;
+  border-radius: 6px 6px 0 0;
+  transition: height 0.5s ease;
+  position: relative;
+}
+.bar-val {
+  position: absolute;
+  top: -20px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px; font-weight: 700; color: #1e40af;
+  white-space: nowrap;
+}
+.bar-label {
+  font-size: 11px; color: #94a3b8;
+  position: absolute;
+  bottom: -20px;
+  white-space: nowrap;
+}
+
+/* Department donut (CSS-only) */
+.dept-list { display: flex; flex-direction: column; gap: 10px; }
+.dept-row  { display: flex; align-items: center; gap: 10px; }
+.dept-name { font-size: 13px; color: #374151; width: 80px; flex-shrink: 0; }
+.dept-bar-track {
+  flex: 1; background: #f1f5f9;
+  border-radius: 4px; height: 10px; overflow: hidden;
+}
+.dept-bar-fill { height: 10px; border-radius: 4px; transition: width 0.6s ease; }
+.dept-count { font-size: 12px; font-weight: 700; color: #1e293b; width: 40px; text-align: right; }
+
+/* ROI box */
+.roi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.roi-item {
+  background: #f8fafc;
+  border-radius: 10px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+}
+.roi-item-label { font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
+.roi-item-value { font-size: 20px; font-weight: 800; color: #1e293b; }
+.roi-item-sub   { font-size: 11px; color: #64748b; margin-top: 2px; }
+.roi-highlight  { border-color: #bfdbfe; background: #eff6ff; }
+.roi-highlight .roi-item-value { color: #1e40af; }
+
+/* ══════════════════════════
+   APPROVAL MODAL
+══════════════════════════ */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15,23,42,0.5);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(3px);
+}
+.modal-overlay.open { display: flex; }
+
+.modal {
+  background: white;
+  border-radius: 20px;
+  width: 720px;
+  max-width: 95vw;
+  max-height: 88vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+  animation: modalIn 0.25s ease;
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(20px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.modal-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.modal-title { font-size: 17px; font-weight: 700; color: #1e293b; }
+.modal-subtitle { font-size: 12px; color: #64748b; margin-top: 3px; }
+.modal-close {
+  background: #f1f5f9;
+  border: none;
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 16px;
+  display: flex; align-items: center; justify-content: center;
+  color: #64748b;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.modal-close:hover { background: #e2e8f0; color: #1e293b; }
+
+.modal-body { padding: 20px 24px; }
+
+/* Approval steps */
+.approval-steps {
+  display: flex;
+  align-items: center;
+  margin-bottom: 22px;
+  gap: 0;
+}
+.step {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+.step + .step::before {
+  content: '';
+  position: absolute;
+  left: -50%; top: 16px;
+  width: 100%;
+  height: 2px;
+  background: #e2e8f0;
+  z-index: 0;
+}
+.step.done + .step::before   { background: #10b981; }
+.step.active + .step::before { background: linear-gradient(90deg, #1e40af, #e2e8f0); }
+
+.step-circle {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700;
+  position: relative; z-index: 1;
+  border: 2px solid #e2e8f0;
+  background: white;
+  color: #94a3b8;
+}
+.step.done   .step-circle { background: #10b981; border-color: #10b981; color: white; }
+.step.active .step-circle { background: #1e40af; border-color: #1e40af; color: white; box-shadow: 0 0 0 4px rgba(30,64,175,0.15); }
+
+.step-label {
+  font-size: 11px;
+  color: #94a3b8;
+  text-align: center;
+  line-height: 1.3;
+  max-width: 70px;
+}
+.step.done   .step-label { color: #10b981; font-weight: 600; }
+.step.active .step-label { color: #1e40af; font-weight: 700; }
+
+/* Draft preview */
+.draft-section {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 18px;
+}
+.draft-title { font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+.draft-diff {
+  font-size: 13px;
+  line-height: 1.8;
+  font-family: 'Hiragino Sans', 'Meiryo', sans-serif;
+}
+.diff-del {
+  background: #fee2e2;
+  color: #991b1b;
+  text-decoration: line-through;
+  padding: 1px 3px;
+  border-radius: 3px;
+}
+.diff-add {
+  background: #dcfce7;
+  color: #166534;
+  font-weight: 600;
+  padding: 1px 3px;
+  border-radius: 3px;
+}
+
+.modal-note {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: #92400e;
+  margin-bottom: 18px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  border-top: 1px solid #e2e8f0;
+}
+.modal-footer-left  { display: flex; gap: 8px; }
+.modal-footer-right { display: flex; gap: 8px; }
+
+.btn-primary {
+  background: #1e40af; color: white;
+  border: none; padding: 10px 20px;
+  border-radius: 10px; font-size: 13px;
+  cursor: pointer; font-family: inherit; font-weight: 600;
+  transition: all 0.15s;
+}
+.btn-primary:hover { background: #1d4ed8; }
+
+.btn-secondary {
+  background: white; color: #1e40af;
+  border: 1.5px solid #bfdbfe;
+  padding: 10px 20px; border-radius: 10px;
+  font-size: 13px; cursor: pointer;
+  font-family: inherit; font-weight: 600;
+  transition: all 0.15s;
+}
+.btn-secondary:hover { background: #eff6ff; }
+
+.btn-danger {
+  background: white; color: #ef4444;
+  border: 1.5px solid #fca5a5;
+  padding: 10px 20px; border-radius: 10px;
+  font-size: 13px; cursor: pointer;
+  font-family: inherit; font-weight: 600;
+  transition: all 0.15s;
+}
+.btn-danger:hover { background: #fee2e2; }
+
+/* ── Toast ── */
+.toast {
+  position: fixed;
+  bottom: 28px; left: 50%;
+  transform: translateX(-50%) translateY(0);
+  background: #1e293b;
+  color: white;
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+  z-index: 200;
+  opacity: 0;
+  transition: opacity 0.3s, transform 0.3s;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; }
+
+/* ── Mobile ── */
+@media (max-width: 768px) {
+  .chat-sidebar { display: none; }
+  .kpi-value { font-size: 30px; }
+  .kpi-unit  { font-size: 14px; }
+  .dashboard-row { flex-direction: column; }
+  .header-user { display: none; }
+  .nav-btn { padding: 7px 10px; font-size: 12px; }
+  .header-logo span:not(.logo-badge) { display: none; }
+}
+
+/* ══ Form (Lawyer modal) ══ */
+.form-group { margin-bottom: 14px; }
+.form-label { font-size: 12px; font-weight: 700; color: #374151; margin-bottom: 5px; display: block; }
+.form-input {
+  width: 100%; padding: 9px 12px;
+  border: 1.5px solid #e2e8f0; border-radius: 8px;
+  font-size: 13px; font-family: inherit;
+  outline: none; transition: border-color 0.2s; background: #f8fafc;
+}
+.form-input:focus { border-color: #1e40af; background: white; }
+.form-textarea {
+  width: 100%; padding: 10px 12px;
+  border: 1.5px solid #e2e8f0; border-radius: 8px;
+  font-size: 13px; font-family: inherit;
+  outline: none; resize: vertical; min-height: 110px;
+  background: #f8fafc; line-height: 1.65;
+}
+.form-textarea:focus { border-color: #1e40af; background: white; }
+.attach-list { display: flex; flex-direction: column; gap: 6px; }
+.attach-item {
+  display: flex; align-items: center; gap: 8px;
+  background: #f8fafc; border: 1px solid #e2e8f0;
+  border-radius: 8px; padding: 8px 12px; font-size: 13px;
+}
+.attach-icon { color: #ef4444; font-size: 14px; }
+
+/* ══ Draft (起案書) ══ */
+.draft-doc {
+  background: white; border: 1px solid #e2e8f0;
+  border-radius: 10px; padding: 20px; font-size: 13px;
+  line-height: 1.8; color: #1e293b;
+}
+.draft-doc-title { font-size: 16px; font-weight: 700; text-align: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid #1e40af; }
+.draft-doc-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.draft-doc-label { font-weight: 700; color: #374151; min-width: 90px; flex-shrink: 0; }
+.draft-doc-value { color: #1e293b; }
+.approval-route { display: flex; align-items: center; gap: 0; margin: 14px 0; }
+.route-step { flex: 1; text-align: center; position: relative; }
+.route-step + .route-step::before {
+  content: '→'; position: absolute; left: -10px; top: 50%;
+  transform: translateY(-50%); color: #94a3b8; font-size: 16px;
+}
+.route-circle {
+  width: 42px; height: 42px; border-radius: 50%;
+  background: #f1f5f9; border: 2px solid #e2e8f0;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 5px; font-size: 11px; font-weight: 700; color: #64748b;
+}
+.route-name  { font-size: 12px; font-weight: 600; color: #374151; }
+.route-title { font-size: 11px; color: #94a3b8; }
+
+/* ══ Revision History ══ */
+.history-timeline { display: flex; flex-direction: column; gap: 0; }
+.history-item { display: flex; gap: 16px; padding-bottom: 22px; position: relative; }
+.history-item:last-child { padding-bottom: 0; }
+.history-item:not(:last-child)::before {
+  content: ''; position: absolute;
+  left: 15px; top: 34px;
+  width: 2px; height: calc(100% - 18px);
+  background: #e2e8f0;
+}
+.h-dot-col { flex-shrink: 0; }
+.h-dot {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700;
+  border: 2px solid #e2e8f0; background: white; color: #94a3b8;
+  position: relative; z-index: 1;
+}
+.h-dot.latest { background: #1e40af; border-color: #1e40af; color: white; }
+.h-body { flex: 1; }
+.h-version-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.h-version { font-size: 14px; font-weight: 700; color: #1e293b; }
+.h-date    { font-size: 12px; color: #94a3b8; }
+.h-latest-badge {
+  background: #dcfce7; color: #166534;
+  font-size: 10px; font-weight: 700;
+  padding: 2px 8px; border-radius: 10px;
+}
+.h-card {
+  background: #f8fafc; border: 1px solid #e2e8f0;
+  border-radius: 10px; padding: 12px;
+}
+.h-field { margin-bottom: 8px; }
+.h-field:last-child { margin-bottom: 0; }
+.h-field-label {
+  font-size: 10px; font-weight: 700; color: #94a3b8;
+  text-transform: uppercase; letter-spacing: 0.05em;
+  margin-bottom: 2px;
+}
+.h-field-value { font-size: 13px; color: #374151; line-height: 1.5; }
+.h-field-value.blue { color: #1e40af; font-weight: 600; }
+
+/* reg table with history btn */
+.reg-table-header,
+.reg-row { grid-template-columns: 1fr 110px 130px 90px !important; }
+.reg-hist-btn {
+  background: none; border: 1px solid #bfdbfe;
+  color: #1d4ed8; padding: 4px 8px; border-radius: 6px;
+  font-size: 11px; font-weight: 600; cursor: pointer;
+  font-family: inherit; transition: all 0.15s; white-space: nowrap;
+}
+.reg-hist-btn:hover { background: #eff6ff; }
+</style>
+</head>
+<body>
+<div id="app" style="display:flex;flex-direction:column;height:100vh;">
+
+<!-- ── HEADER ── -->
+<header class="header">
+  <div class="header-logo">
+    <div class="logo-icon">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill="rgba(255,255,255,0.35)"/>
+        <path d="M8 10h8M8 14h5" stroke="white" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="17" cy="14" r="2" fill="white"/>
+      </svg>
+    </div>
+    <span>人事AIアシスタント</span>
+    <span class="logo-badge">BETA</span>
+  </div>
+
+  <nav class="header-nav">
+    <button class="nav-btn active" id="btn-chat" onclick="showScreen('chat')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      問い合わせ
+    </button>
+    <button class="nav-btn" id="btn-regulations" onclick="showScreen('regulations')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
+      規程管理
+    </button>
+    <button class="nav-btn" id="btn-alerts" onclick="showScreen('alerts')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      法改正アラート
+      <span class="nav-badge">2</span>
+    </button>
+    <button class="nav-btn" id="btn-dashboard" onclick="showScreen('dashboard')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      効果レポート
+    </button>
+  </nav>
+
+  <div class="header-user">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+    人事部 田中
+  </div>
+</header>
+
+<!-- ══════════════════════════
+     CHAT SCREEN
+════════════════════════════ -->
+<div id="screen-chat" class="screen active">
+  <div class="chat-container">
+    <div class="chat-main">
+      <div class="chat-messages" id="chatMessages">
+
+        <div class="message ai">
+          <div class="message-avatar ai-avatar">AI</div>
+          <div class="message-content">
+            <div class="message-bubble">
+              こんにちは。<strong>人事AIアシスタント</strong>です。<br>
+              就業規則・各種規程・福利厚生に関するご質問にお答えします。
+            </div>
+            <div class="message-meta">09:00</div>
+          </div>
+        </div>
+
+        <div class="message user">
+          <div class="message-avatar user-avatar">田</div>
+          <div class="message-content">
+            <div class="message-bubble">育児休業の申請方法を教えてください。</div>
+            <div class="message-meta">09:14</div>
+          </div>
+        </div>
+
+        <div class="message ai">
+          <div class="message-avatar ai-avatar">AI</div>
+          <div class="message-content">
+            <div class="message-bubble">
+              育児休業は、子が<strong>1歳に達するまで</strong>取得可能です（保育園不承諾等の場合は最大2歳まで延長可）。<br><br>
+              <strong>申請手順：</strong><br>
+              ① 取得希望日の <strong>1ヶ月前まで</strong> に申請<br>
+              ② 「育児休業申請書」を Connectサイト よりダウンロード<br>
+              ③ 所属長の承認後、人事部へ提出<br><br>
+              パパ育休は子の出生後8週間以内に最大4週間取得可能です。
+            </div>
+            <div class="message-source">根拠：育児・介護休業規程 第5条・第6条</div>
+            <div class="feedback-row">
+              <button class="feedback-btn" onclick="handleFeedback(this,'good')">👍 役に立った</button>
+              <button class="feedback-btn" onclick="handleFeedback(this,'bad')">👎 改善が必要</button>
+            </div>
+            <div class="message-meta">09:14</div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="chat-input-area">
+        <div class="chat-suggestions">
+          <span class="suggest-label">よくある質問：</span>
+          <button class="suggestion-chip" onclick="sendSuggestion('在宅勤務の申請はどうすればいいですか？')">在宅勤務の申請</button>
+          <button class="suggestion-chip" onclick="sendSuggestion('有給休暇は何日もらえますか？')">有給休暇の日数</button>
+          <button class="suggestion-chip" onclick="sendSuggestion('残業の申請方法を教えてください')">残業申請</button>
+          <button class="suggestion-chip" onclick="sendSuggestion('引越し費用の補助はありますか？')">引越し補助</button>
+          <button class="suggestion-chip" onclick="sendSuggestion('慶弔休暇は何日取れますか？')">慶弔休暇</button>
+        </div>
+        <div class="chat-input-row">
+          <input class="chat-input" id="chatInput" type="text"
+            placeholder="質問を入力してください（例：育休の取り方、テレワークの申請など）"
+            onkeydown="handleKeydown(event)">
+          <button class="send-btn" onclick="sendMessage()">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"/>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-sidebar">
+      <div class="sidebar-section-title">参照規程</div>
+      <div id="refCards">
+        <div class="ref-card">
+          <div class="ref-name">育児・介護休業規程</div>
+          <div class="ref-article">第5条・第6条</div>
+          <div class="ref-summary">育児休業の取得資格・期間・申請手続きを定める。</div>
+          <div class="confidence-bar">
+            <div class="confidence-label"><span>回答信頼度</span><span>98%</span></div>
+            <div class="confidence-track"><div class="confidence-fill" style="width:98%"></div></div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:#94a3b8;text-align:center;">最終更新：2025年4月1日</div>
+      </div>
+
+      <div class="sidebar-stats">
+        <div class="sidebar-stats-title">今月の対応実績</div>
+        <div class="sidebar-stat-row"><span>AI自動回答</span><span class="sidebar-stat-val">347件</span></div>
+        <div class="sidebar-stat-row"><span>人事エスカレ</span><span class="sidebar-stat-val">43件</span></div>
+        <div class="sidebar-stat-row"><span>削減工数</span><span class="sidebar-stat-val">約60時間</span></div>
+        <div class="sidebar-stat-row"><span>ユーザー満足度</span><span class="sidebar-stat-val">92%</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════
+     REGULATIONS SCREEN
+════════════════════════════ -->
+<div id="screen-regulations" class="screen">
+  <div class="regulations-container">
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-number">83</div>
+        <div class="stat-label">管理規程数</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number" style="color:#10b981;">76</div>
+        <div class="stat-label">最新（AI確認済）</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number" style="color:#f59e0b;">5</div>
+        <div class="stat-label">要確認（法改正あり）</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number" style="color:#1e40af;">2</div>
+        <div class="stat-label">AI自動更新中</div>
+      </div>
+    </div>
+
+    <div class="section-header">
+      <div class="section-title">規程一覧</div>
+      <button class="action-btn">＋ 新規規程を登録</button>
+    </div>
+
+    <div class="reg-table">
+      <div class="reg-table-header">
+        <span>規程名</span>
+        <span>最終更新</span>
+        <span>ステータス</span>
+        <span>操作</span>
+      </div>
+      <div class="reg-row"><div class="reg-name">就業規則</div><div class="reg-date">2024年1月</div><span class="status-badge status-latest">✓ 最新</span><button class="reg-hist-btn" onclick="openHistory('就業規則')">改訂履歴</button></div>
+      <div class="reg-row"><div class="reg-name">育児・介護休業規程</div><div class="reg-date">2025年4月</div><span class="status-badge status-latest">✓ 最新</span><button class="reg-hist-btn" onclick="openHistory('育児・介護休業規程')">改訂履歴</button></div>
+      <div class="reg-row"><div class="reg-name">テレワーク規程</div><div class="reg-date">2024年10月</div><span class="status-badge status-latest">✓ 最新</span><button class="reg-hist-btn" onclick="openHistory('テレワーク規程')">改訂履歴</button></div>
+      <div class="reg-row"><div class="reg-name">賃金規程</div><div class="reg-date">2024年4月</div><span class="status-badge status-latest">✓ 最新</span><button class="reg-hist-btn" onclick="openHistory('賃金規程')">改訂履歴</button></div>
+      <div class="reg-row"><div class="reg-name">情報セキュリティ規程</div><div class="reg-date">2024年6月</div><span class="status-badge status-latest">✓ 最新</span><button class="reg-hist-btn" onclick="openHistory('情報セキュリティ規程')">改訂履歴</button></div>
+      <div class="reg-row"><div class="reg-name">個人情報保護規程</div><div class="reg-date">2024年3月</div><span class="status-badge status-latest">✓ 最新</span><button class="reg-hist-btn" onclick="openHistory('個人情報保護規程')">改訂履歴</button></div>
+      <div class="reg-row"><div class="reg-name">ハラスメント防止規程</div><div class="reg-date">AI更新中…</div><span class="status-badge status-updating">↻ AI更新中</span><button class="reg-hist-btn" onclick="openHistory('ハラスメント防止規程')">改訂履歴</button></div>
+      <div class="reg-row"><div class="reg-name">安全衛生規程</div><div class="reg-date">AI更新中…</div><span class="status-badge status-updating">↻ AI更新中</span><button class="reg-hist-btn" onclick="openHistory('安全衛生規程')">改訂履歴</button></div>
+      <div class="reg-row"><div class="reg-name">転勤旅費規程</div><div class="reg-date">2023年3月</div><span class="status-badge status-warning">⚠ 要確認</span><button class="reg-hist-btn" onclick="openHistory('転勤旅費規程')">改訂履歴</button></div>
+      <div class="reg-row"><div class="reg-name">退職金規程</div><div class="reg-date">2022年11月</div><span class="status-badge status-warning">⚠ 要確認</span><button class="reg-hist-btn" onclick="openHistory('退職金規程')">改訂履歴</button></div>
+      <div class="reg-row"><div class="reg-name">慶弔見舞金規程</div><div class="reg-date">2024年2月</div><span class="status-badge status-latest">✓ 最新</span><button class="reg-hist-btn" onclick="openHistory('慶弔見舞金規程')">改訂履歴</button></div>
+      <div class="reg-row"><div class="reg-name">出張旅費規程</div><div class="reg-date">2023年9月</div><span class="status-badge status-warning">⚠ 要確認</span><button class="reg-hist-btn" onclick="openHistory('出張旅費規程')">改訂履歴</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════
+     ALERTS SCREEN
+════════════════════════════ -->
+<div id="screen-alerts" class="screen">
+  <div class="alerts-container">
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-number" style="color:#ef4444;">2</div>
+        <div class="stat-label">未対応アラート</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number" style="color:#f59e0b;">1</div>
+        <div class="stat-label">対応中</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number" style="color:#10b981;">3</div>
+        <div class="stat-label">対応済（今月）</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number" style="color:#1e40af;">日次</div>
+        <div class="stat-label">法令情報取得頻度</div>
+      </div>
+    </div>
+
+    <div class="section-title" style="margin-bottom:14px;">法改正・行政通知アラート（AIが自動取得）</div>
+
+    <div class="alert-card urgent">
+      <div class="alert-header">
+        <span class="alert-level level-high">緊急</span>
+        <div class="alert-title">最低賃金引き上げ（2026年10月施行予定）</div>
+        <div class="alert-date">2026年5月15日 取得</div>
+      </div>
+      <div class="alert-body">
+        <div class="alert-source">情報ソース：厚生労働省 / e-Gov法令情報 ｜ 施行予定：2026年10月1日</div>
+        <div class="alert-desc">全都道府県の最低賃金が改定されます。対象地域の賃金が最低賃金を下回っていないか確認が必要です。また、規程上の最低保証額の記載についても見直しが必要です。</div>
+        <div class="alert-affected">
+          <span class="affected-label">影響規程：</span>
+          <span class="affected-tag">賃金規程</span>
+          <span class="affected-tag">就業規則</span>
+          <span class="affected-tag">パートタイム就業規則</span>
+        </div>
+        <div class="alert-actions">
+          <div class="alert-actions-row">
+            <div class="action-status status-pending">● 未対応</div>
+          </div>
+          <div class="btn-group">
+            <button class="action-btn secondary" style="flex:1" onclick="consultLawyer('最低賃金引き上げ対応', '賃金規程 第3条', '2026年10月1日')">社労士へ問い合わせ</button>
+            <button class="action-btn" style="flex:1" onclick="openModal('最低賃金引き上げ対応', '賃金規程 第3条', '2026年10月1日より、福岡県の地域別最低賃金は', '1,000円', '1,087円', '2026年10月1日')">AIで規程案を作成</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert-card urgent">
+      <div class="alert-header">
+        <span class="alert-level level-high">緊急</span>
+        <div class="alert-title">労働安全衛生法改正（ストレスチェック義務拡大）</div>
+        <div class="alert-date">2026年4月28日 取得</div>
+      </div>
+      <div class="alert-body">
+        <div class="alert-source">情報ソース：厚生労働省 ｜ 施行予定：2026年9月1日</div>
+        <div class="alert-desc">50人未満の事業場にもストレスチェックの実施が義務化されます。現行規程の対象範囲・実施頻度・記録保存期間の見直しが必要です。</div>
+        <div class="alert-affected">
+          <span class="affected-label">影響規程：</span>
+          <span class="affected-tag">安全衛生規程</span>
+          <span class="affected-tag">メンタルヘルス管理規程</span>
+        </div>
+        <div class="alert-actions">
+          <div class="alert-actions-row">
+            <div class="action-status status-pending">● 未対応</div>
+          </div>
+          <div class="btn-group">
+            <button class="action-btn secondary" style="flex:1" onclick="consultLawyer('ストレスチェック義務拡大対応', '安全衛生規程 第15条', '2026年9月1日')">社労士へ問い合わせ</button>
+            <button class="action-btn" style="flex:1" onclick="openModal('ストレスチェック義務拡大対応', '安全衛生規程 第15条', 'ストレスチェックの実施対象事業場を「常時使用する労働者が50人以上の事業場」と', '規定する', '規定する（2026年9月1日より全事業場に拡大）', '2026年9月1日')">AIで規程案を作成</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert-card medium">
+      <div class="alert-header">
+        <span class="alert-level level-medium">要対応</span>
+        <div class="alert-title">育児・介護休業法改正（パパ育休取得率公表義務の拡大）</div>
+        <div class="alert-date">2026年3月10日 取得</div>
+      </div>
+      <div class="alert-body">
+        <div class="alert-source">情報ソース：厚生労働省 ｜ 施行済：2026年4月1日</div>
+        <div class="alert-desc">育児休業取得率の公表義務が従業員300人超の企業に拡大されました。社内規程への公表義務に関する条項の追加が必要です。</div>
+        <div class="alert-affected">
+          <span class="affected-label">影響規程：</span>
+          <span class="affected-tag">育児・介護休業規程</span>
+        </div>
+        <div class="alert-actions">
+          <div class="alert-actions-row">
+            <div class="action-status status-progress">● 対応中（社労士確認中）</div>
+          </div>
+          <div class="btn-group">
+            <button class="action-btn secondary" style="flex:1" onclick="consultLawyer('パパ育休取得率公表義務対応', '育児・介護休業規程 第22条', '2026年4月1日')">進捗を確認（社労士）</button>
+            <button class="action-btn" style="flex:1" onclick="openModal('パパ育休取得率公表義務対応', '育児・介護休業規程 第22条', '育児休業取得率の公表義務に関する規定を', '設けていない', '設ける（従業員300人超の企業に適用）', '2026年4月1日')">AIで規程案を確認</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert-card done">
+      <div class="alert-header">
+        <span class="alert-level level-low">対応済</span>
+        <div class="alert-title">マイナンバー利活用拡大（社会保険手続きオンライン化完全義務化）</div>
+        <div class="alert-date">2026年2月5日 取得</div>
+      </div>
+      <div class="alert-body">
+        <div class="alert-source">情報ソース：デジタル庁 ｜ 施行済：2026年3月1日</div>
+        <div class="alert-desc">健康保険・厚生年金の届出書類のオンライン提出が完全義務化。社内規程の提出手続きに関する条文をAIが自動更新済。</div>
+        <div class="alert-affected">
+          <span class="affected-label">影響規程：</span>
+          <span class="affected-tag">就業規則</span>
+          <span class="affected-tag">個人情報保護規程</span>
+        </div>
+        <div class="alert-actions">
+          <div class="alert-actions-row">
+            <div class="action-status status-done">✓ 対応済（2026年3月1日）</div>
+          </div>
+          <div class="btn-group">
+            <button class="action-btn secondary" style="flex:1">詳細を確認</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════
+     DASHBOARD SCREEN (NEW)
+════════════════════════════ -->
+<div id="screen-dashboard" class="screen">
+  <div class="dashboard-container">
+
+    <!-- Hero KPIs -->
+    <div class="dashboard-hero">
+      <div class="hero-kpi">
+        <div class="kpi-value">60<span class="kpi-unit">h</span></div>
+        <div class="kpi-label">月間削減工数</div>
+        <div class="kpi-sub">（導入前比 55%削減）</div>
+      </div>
+      <div class="hero-kpi">
+        <div class="kpi-value">216<span class="kpi-unit">万円</span></div>
+        <div class="kpi-label">年間コスト削減効果</div>
+        <div class="kpi-sub">（60h × 3,000円 × 12ヶ月）</div>
+      </div>
+      <div class="hero-kpi">
+        <div class="kpi-value">88<span class="kpi-unit">%</span></div>
+        <div class="kpi-label">AI自動回答率</div>
+        <div class="kpi-sub">（347/390件）</div>
+      </div>
+      <div class="hero-kpi">
+        <div class="kpi-value">12<span class="kpi-unit">秒</span></div>
+        <div class="kpi-label">平均回答時間</div>
+        <div class="kpi-sub">（従来：平均2.3日）</div>
+      </div>
+    </div>
+
+    <div class="dashboard-row">
+
+      <!-- Before / After -->
+      <div class="dash-card" style="flex:1.2;">
+        <div class="dash-card-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e40af" stroke-width="2.5" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          導入前後の比較
+        </div>
+        <table class="ba-table">
+          <thead>
+            <tr>
+              <th>指標</th>
+              <th>導入前</th>
+              <th></th>
+              <th>導入後（AI）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="ba-label">月間対応工数</td>
+              <td class="ba-before">108時間</td>
+              <td class="ba-arrow">→</td>
+              <td class="ba-after">48時間</td>
+            </tr>
+            <tr>
+              <td class="ba-label">平均回答時間</td>
+              <td class="ba-before">2.3日</td>
+              <td class="ba-arrow">→</td>
+              <td class="ba-after">約12秒</td>
+            </tr>
+            <tr>
+              <td class="ba-label">回答品質（満足度）</td>
+              <td class="ba-before">72%</td>
+              <td class="ba-arrow">→</td>
+              <td class="ba-after">92%</td>
+            </tr>
+            <tr>
+              <td class="ba-label">規程更新リードタイム</td>
+              <td class="ba-before">平均14日</td>
+              <td class="ba-arrow">→</td>
+              <td class="ba-after">3日</td>
+            </tr>
+            <tr>
+              <td class="ba-label">法改正検知</td>
+              <td class="ba-before">担当者が手動確認</td>
+              <td class="ba-arrow">→</td>
+              <td class="ba-after">AI日次自動検知</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ROI -->
+      <div class="dash-card">
+        <div class="dash-card-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e40af" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          費用対効果
+        </div>
+        <div class="roi-grid">
+          <div class="roi-item">
+            <div class="roi-item-label">初期導入コスト</div>
+            <div class="roi-item-value">300万円</div>
+            <div class="roi-item-sub">開発・設定・研修含む</div>
+          </div>
+          <div class="roi-item">
+            <div class="roi-item-label">月額運用コスト</div>
+            <div class="roi-item-value">5万円</div>
+            <div class="roi-item-sub">API利用料・保守</div>
+          </div>
+          <div class="roi-item">
+            <div class="roi-item-label">月間削減効果</div>
+            <div class="roi-item-value">18万円</div>
+            <div class="roi-item-sub">60h × 3,000円/h</div>
+          </div>
+          <div class="roi-item roi-highlight">
+            <div class="roi-item-label">投資回収期間</div>
+            <div class="roi-item-value">約23ヶ月</div>
+            <div class="roi-item-sub">2年以内に黒字転換</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dashboard-row">
+
+      <!-- Trend chart -->
+      <div class="dash-card">
+        <div class="dash-card-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e40af" stroke-width="2.5" stroke-linecap="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+          月次削減時間トレンド（パイロット開始後）
+        </div>
+        <div class="bar-chart" id="barChart">
+          <!-- bars injected by JS -->
+        </div>
+      </div>
+
+      <!-- Department usage -->
+      <div class="dash-card">
+        <div class="dash-card-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1e40af" stroke-width="2.5" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          部門別利用状況（今月）
+        </div>
+        <div class="dept-list">
+          <div class="dept-row">
+            <div class="dept-name">営業部</div>
+            <div class="dept-bar-track"><div class="dept-bar-fill" style="width:89%;background:#1e40af;"></div></div>
+            <div class="dept-count">85件</div>
+          </div>
+          <div class="dept-row">
+            <div class="dept-name">総務部</div>
+            <div class="dept-bar-track"><div class="dept-bar-fill" style="width:75%;background:#2563eb;"></div></div>
+            <div class="dept-count">72件</div>
+          </div>
+          <div class="dept-row">
+            <div class="dept-name">技術部</div>
+            <div class="dept-bar-track"><div class="dept-bar-fill" style="width:71%;background:#3b82f6;"></div></div>
+            <div class="dept-count">68件</div>
+          </div>
+          <div class="dept-row">
+            <div class="dept-name">経理部</div>
+            <div class="dept-bar-track"><div class="dept-bar-fill" style="width:54%;background:#60a5fa;"></div></div>
+            <div class="dept-count">52件</div>
+          </div>
+          <div class="dept-row">
+            <div class="dept-name">その他</div>
+            <div class="dept-bar-track"><div class="dept-bar-fill" style="width:100%;background:#93c5fd;"></div></div>
+            <div class="dept-count">113件</div>
+          </div>
+        </div>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #f1f5f9;font-size:12px;color:#64748b;">
+          合計 <strong style="color:#1e293b;">390件</strong> ／月　うちAI自動回答 <strong style="color:#1e40af;">347件（88%）</strong>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════
+     APPROVAL MODAL
+════════════════════════════ -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOnBg(event)">
+  <div class="modal" id="modalBox">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="modalTitle">AI規程案の確認・承認フロー</div>
+        <div class="modal-subtitle" id="modalSubtitle">対象：賃金規程 第3条</div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+
+    <div class="modal-body">
+
+      <!-- Step indicator -->
+      <div class="approval-steps">
+        <div class="step done">
+          <div class="step-circle">✓</div>
+          <div class="step-label">AI<br>規程案生成</div>
+        </div>
+        <div class="step active">
+          <div class="step-circle">2</div>
+          <div class="step-label">人事担当者<br>確認・承認</div>
+        </div>
+        <div class="step">
+          <div class="step-circle">3</div>
+          <div class="step-label">社労士<br>確認</div>
+        </div>
+        <div class="step">
+          <div class="step-circle">4</div>
+          <div class="step-label">起案<br>承認</div>
+        </div>
+        <div class="step">
+          <div class="step-circle">5</div>
+          <div class="step-label">Connect<br>サイト公開</div>
+        </div>
+      </div>
+
+      <!-- Draft diff -->
+      <div class="draft-section">
+        <div class="draft-title">AIが生成した改訂差分（プレビュー）</div>
+        <div class="draft-diff" id="modalDiff">
+          <!-- JS で注入 -->
+        </div>
+      </div>
+
+      <!-- AI note -->
+      <div class="modal-note">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="flex-shrink:0;margin-top:1px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span>AIによる自動生成案です。法的効力を持つ改訂には、必ず人事担当者および社労士の確認が必要です。承認後、次ステップ（社労士確認）へ自動転送されます。</span>
+      </div>
+
+      <!-- Change summary -->
+      <div style="background:#f8fafc;border-radius:10px;padding:14px;border:1px solid #e2e8f0;">
+        <div style="font-size:12px;font-weight:700;color:#64748b;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.05em;">変更サマリ</div>
+        <div style="display:flex;gap:24px;flex-wrap:wrap;">
+          <div><div style="font-size:11px;color:#94a3b8;">変更箇所数</div><div style="font-size:18px;font-weight:800;color:#1e293b;">1箇所</div></div>
+          <div><div style="font-size:11px;color:#94a3b8;">根拠法令</div><div style="font-size:14px;font-weight:600;color:#1e40af;">最低賃金法 第4条</div></div>
+          <div><div style="font-size:11px;color:#94a3b8;">施行予定日</div><div style="font-size:14px;font-weight:600;color:#1e293b;">2026年10月1日</div></div>
+          <div><div style="font-size:11px;color:#94a3b8;">AI生成日時</div><div style="font-size:14px;font-weight:600;color:#1e293b;">2026/05/21 09:30</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <div class="modal-footer-left">
+        <button class="btn-danger" onclick="closeModal()">差し戻す</button>
+        <button class="btn-secondary" onclick="closeModal()">後で確認する</button>
+      </div>
+      <div class="modal-footer-right">
+        <button class="btn-secondary" onclick="closeModal();openLawyerModal()">社労士に直接転送</button>
+        <button class="btn-primary" onclick="closeModal();openLawyerModal()">承認して社労士確認へ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ LAWYER MODAL ══ -->
+<div class="modal-overlay" id="lawyerOverlay" onclick="if(event.target===this)closeLawyerModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">社労士への確認依頼</div>
+        <div class="modal-subtitle" id="lawyerSubtitle">規程改訂案の内容確認を依頼します</div>
+      </div>
+      <button class="modal-close" onclick="closeLawyerModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">宛先</label>
+        <input class="form-input" value="山田社会保険労務士事務所　山田 太郎 先生" readonly>
+      </div>
+      <div class="form-group">
+        <label class="form-label">件名（AI自動生成）</label>
+        <input class="form-input" id="lawyerSubject" value="">
+      </div>
+      <div class="form-group">
+        <label class="form-label">依頼内容（AI自動生成・編集可）</label>
+        <textarea class="form-textarea" id="lawyerBody" style="min-height:140px;"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">確認期限</label>
+        <input class="form-input" id="lawyerDeadline" value="">
+      </div>
+      <div class="form-group">
+        <label class="form-label">添付資料</label>
+        <div class="attach-list">
+          <div class="attach-item"><span class="attach-icon">📄</span><span id="attachName">規程改訂案（AI生成）.pdf</span></div>
+          <div class="attach-item"><span class="attach-icon">📄</span><span>根拠法令・通達資料.pdf</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <div class="modal-footer-left"><button class="btn-danger" onclick="closeLawyerModal()">キャンセル</button></div>
+      <div class="modal-footer-right">
+        <button class="btn-secondary" onclick="closeLawyerModal()">下書き保存</button>
+        <button class="btn-primary" onclick="sendLawyer()">送信して起案へ進む</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ DRAFT MODAL ══ -->
+<div class="modal-overlay" id="draftOverlay" onclick="if(event.target===this)closeDraftModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">起案書プレビュー</div>
+        <div class="modal-subtitle">内容を確認して提出してください</div>
+      </div>
+      <button class="modal-close" onclick="closeDraftModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="draft-doc">
+        <div class="draft-doc-title" id="draftDocTitle">規程改訂 起案書</div>
+        <div class="draft-doc-row"><div class="draft-doc-label">起案番号</div><div class="draft-doc-value">2026-HR-0042</div></div>
+        <div class="draft-doc-row"><div class="draft-doc-label">起案日</div><div class="draft-doc-value">2026年5月21日</div></div>
+        <div class="draft-doc-row"><div class="draft-doc-label">起案部署</div><div class="draft-doc-value">人事部</div></div>
+        <div class="draft-doc-row"><div class="draft-doc-label">起案者</div><div class="draft-doc-value">田中 佑介</div></div>
+        <div class="draft-doc-row"><div class="draft-doc-label">対象規程</div><div class="draft-doc-value" id="draftTarget">—</div></div>
+        <div class="draft-doc-row"><div class="draft-doc-label">施行予定日</div><div class="draft-doc-value" id="draftDate">—</div></div>
+        <div style="margin:14px 0 8px;font-weight:700;font-size:13px;color:#374151;">改訂理由・背景</div>
+        <div id="draftReason" style="font-size:13px;color:#475569;line-height:1.7;background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #e2e8f0;"></div>
+        <div style="margin:14px 0 8px;font-weight:700;font-size:13px;color:#374151;">社労士確認</div>
+        <div style="font-size:13px;color:#10b981;font-weight:600;">✓ 山田社会保険労務士事務所より承認済（2026年5月21日）</div>
+        <div style="margin:14px 0 8px;font-weight:700;font-size:13px;color:#374151;">承認ルート</div>
+        <div class="approval-route">
+          <div class="route-step"><div class="route-circle" style="background:#dcfce7;border-color:#10b981;color:#166534;">✓</div><div class="route-name">起案者</div><div class="route-title">田中（人事部）</div></div>
+          <div class="route-step"><div class="route-circle">鈴</div><div class="route-name">人事部長</div><div class="route-title">鈴木 部長</div></div>
+          <div class="route-step"><div class="route-circle">佐</div><div class="route-name">管理本部長</div><div class="route-title">佐藤 本部長</div></div>
+          <div class="route-step"><div class="route-circle">社</div><div class="route-name">社長</div><div class="route-title">田中 社長</div></div>
+        </div>
+        <div style="margin:14px 0 8px;font-weight:700;font-size:13px;color:#374151;">承認後のアクション</div>
+        <div style="font-size:13px;color:#475569;">承認完了後、AIがConnectサイトへ自動掲載・旧バージョンをアーカイブします。</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <div class="modal-footer-left"><button class="btn-danger" onclick="closeDraftModal()">差し戻す</button></div>
+      <div class="modal-footer-right">
+        <button class="btn-secondary" onclick="closeDraftModal()">後で提出</button>
+        <button class="btn-primary" onclick="submitDraft()">起案を提出する</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ HISTORY MODAL ══ -->
+<div class="modal-overlay" id="historyOverlay" onclick="if(event.target===this)closeHistory()">
+  <div class="modal" style="max-width:680px;">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="historyTitle">改訂履歴</div>
+        <div class="modal-subtitle" id="historySubtitle"></div>
+      </div>
+      <button class="modal-close" onclick="closeHistory()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="history-timeline" id="historyTimeline"></div>
+    </div>
+    <div class="modal-footer">
+      <div></div>
+      <button class="btn-secondary" onclick="closeHistory()">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+</div><!-- #app -->
+
+<script>
+/* ── Mock responses ── */
+const MOCK = [
+  {
+    pattern: /在宅|テレワーク|リモート/,
+    answer: '在宅勤務（テレワーク）は、<strong>テレワーク規程 第7条</strong>に基づき以下の手順で申請してください。<br><br>① 前日17時までにグループウェアの申請フォームで申請<br>② 所属長が自動承認（業務上の支障がある場合のみ不承認）<br>③ 月最大 <strong>20日</strong> まで利用可能<br><br>※ 客先常駐・製造職等は利用不可の場合があります。',
+    source: 'テレワーク規程 第7条', article: '第7条',
+    detail: '在宅勤務の申請手続き・利用条件・上限日数を定める。',
+    confidence: 96, updated: '2024年10月1日'
+  },
+  {
+    pattern: /有給|年次有給|年休/,
+    answer: '年次有給休暇は<strong>就業規則 第38条</strong>に基づき、入社から6ヶ月継続勤務後に付与されます。<br><br><strong>付与日数：</strong><br>・6ヶ月後：10日　・1年6ヶ月後：11日　・2年6ヶ月後：12日<br>（以降1年ごとに加算、最大20日）<br><br>申請は所属長へ事前に口頭またはグループウェアで行ってください。',
+    source: '就業規則 第38条', article: '第38条',
+    detail: '年次有給休暇の付与日数・申請手続き・繰越を定める。',
+    confidence: 97, updated: '2024年1月1日'
+  },
+  {
+    pattern: /残業|時間外|超過勤務/,
+    answer: '時間外労働（残業）は<strong>就業規則 第42条</strong>および<strong>賃金規程 第15条</strong>に基づきます。<br><br>・上限：月45時間・年360時間<br>・特別条項適用時：月100時間未満<br>・前日17時までに所属長がグループウェアで承認<br><br>割増賃金：法定外25%、月60時間超は50%です。',
+    source: '就業規則 第42条 / 賃金規程 第15条', article: '第42条・第15条',
+    detail: '時間外労働の上限・割増賃金・申請手続きを定める。',
+    confidence: 95, updated: '2024年1月1日'
+  },
+  {
+    pattern: /引越し|転居|転勤旅費|引越費用/,
+    answer: '引越し補助は<strong>転勤旅費規程 第12条</strong>に基づきます。<br><br><strong>会社都合転勤：</strong>実費補助（上限 <strong>30万円</strong>）／辞令受領後30日以内に領収書提出<br><br><strong>私事転居（自己都合）：</strong>補助対象外です。',
+    source: '転勤旅費規程 第12条', article: '第12条',
+    detail: '転勤・引越し費用補助の対象・上限・申請期限を定める。',
+    confidence: 93, updated: '2023年3月1日'
+  },
+  {
+    pattern: /育休|育児|産休|育児休業/,
+    answer: '育児休業は子が<strong>1歳に達するまで</strong>取得可能です（延長最大2歳）。<br><br>① 取得希望日の <strong>1ヶ月前まで</strong> に申請<br>② 「育児休業申請書」を Connectサイト よりダウンロード<br>③ 所属長承認後、人事部へ提出<br><br>パパ育休は出生後8週間以内に最大4週間取得可能です。',
+    source: '育児・介護休業規程 第5条・第6条', article: '第5条・第6条',
+    detail: '育児休業の取得資格・期間・申請手続きを定める。',
+    confidence: 98, updated: '2025年4月1日'
+  },
+  {
+    pattern: /慶弔|弔慰|忌引/,
+    answer: '慶弔休暇は<strong>就業規則 第40条</strong>に基づき取得できます。<br><br>・本人結婚：5日　・子の結婚：2日<br>・配偶者死亡：5日　・父母死亡：3日<br>・祖父母死亡：1日　・兄弟姉妹死亡：1日<br><br>申請は事後でも可ですが、速やかに所属長へご連絡ください。',
+    source: '就業規則 第40条', article: '第40条',
+    detail: '慶弔休暇の種別・日数・申請方法を定める。',
+    confidence: 99, updated: '2024年1月1日'
+  }
+];
+
+function findMock(text) {
+  return MOCK.find(m => m.pattern.test(text)) || null;
+}
+
+function nowStr() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+
+/* ── Chat ── */
+function appendMessage(role, content, source, resp) {
+  const msgs = document.getElementById('chatMessages');
+  const wrap = document.createElement('div');
+  wrap.className = 'message ' + role;
+
+  const avClass = role === 'ai' ? 'ai-avatar' : 'user-avatar';
+  const avText  = role === 'ai' ? 'AI' : '田';
+  const srcHtml = source ? `<div class="message-source">根拠：${source}</div>` : '';
+  const fbHtml  = (role === 'ai') ? `
+    <div class="feedback-row">
+      <button class="feedback-btn" onclick="handleFeedback(this,'good')">👍 役に立った</button>
+      <button class="feedback-btn" onclick="handleFeedback(this,'bad')">👎 改善が必要</button>
+    </div>` : '';
+  const metaAlign = role === 'user' ? 'style="text-align:right"' : '';
+
+  wrap.innerHTML = `
+    <div class="message-avatar ${avClass}">${avText}</div>
+    <div class="message-content">
+      <div class="message-bubble">${content}</div>
+      ${srcHtml}
+      ${fbHtml}
+      <div class="message-meta" ${metaAlign}>${nowStr()}</div>
+    </div>`;
+
+  msgs.appendChild(wrap);
+  msgs.scrollTop = msgs.scrollHeight;
+
+  if (resp) updateSidebar(resp);
+}
+
+function showTyping() {
+  const msgs = document.getElementById('chatMessages');
+  const wrap = document.createElement('div');
+  wrap.className = 'message ai';
+  wrap.id = 'typingMsg';
+  wrap.innerHTML = `
+    <div class="message-avatar ai-avatar">AI</div>
+    <div class="message-content">
+      <div class="message-bubble" style="padding:14px 20px;">
+        <div class="typing-indicator">
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+        </div>
+      </div>
+    </div>`;
+  msgs.appendChild(wrap);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function hideTyping() {
+  const el = document.getElementById('typingMsg');
+  if (el) el.remove();
+}
+
+function updateSidebar(resp) {
+  document.getElementById('refCards').innerHTML = `
+    <div class="ref-card">
+      <div class="ref-name">${resp.source.split(' ')[0]}</div>
+      <div class="ref-article">${resp.article}</div>
+      <div class="ref-summary">${resp.detail}</div>
+      <div class="confidence-bar">
+        <div class="confidence-label"><span>回答信頼度</span><span>${resp.confidence}%</span></div>
+        <div class="confidence-track">
+          <div class="confidence-fill" style="width:${resp.confidence}%"></div>
+        </div>
+      </div>
+    </div>
+    <div style="font-size:11px;color:#94a3b8;text-align:center;">最終更新：${resp.updated}</div>`;
+}
+
+function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text  = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  appendMessage('user', text);
+  showTyping();
+
+  setTimeout(() => {
+    hideTyping();
+    const resp = findMock(text);
+    if (resp) {
+      appendMessage('ai', resp.answer, resp.source, resp);
+    } else {
+      appendMessage('ai',
+        '申し訳ございません。このご質問については、直接人事部（内線：1234 / hrs@company.co.jp）にお問い合わせください。QAデータベースは随時拡充しております。',
+        null, null
+      );
+    }
+  }, 900 + Math.random() * 700);
+}
+
+function sendSuggestion(text) {
+  document.getElementById('chatInput').value = text;
+  sendMessage();
+}
+
+function handleKeydown(e) {
+  if (e.key === 'Enter') sendMessage();
+}
+
+/* ── Feedback ── */
+function handleFeedback(btn, type) {
+  const row = btn.closest('.feedback-row');
+  row.querySelectorAll('.feedback-btn').forEach(b => {
+    b.disabled = true;
+    b.style.opacity = '0.4';
+  });
+  btn.style.opacity = '1';
+  btn.classList.add(type === 'good' ? 'selected-good' : 'selected-bad');
+  const thanks = document.createElement('span');
+  thanks.className = 'feedback-thanks';
+  thanks.textContent = type === 'good'
+    ? 'ありがとうございます！'
+    : 'ご意見ありがとうございます。改善に活用します。';
+  row.appendChild(thanks);
+}
+
+/* ── Screen nav ── */
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+  document.getElementById('btn-' + name).classList.add('active');
+}
+
+/* ── Bar chart ── */
+const TREND = [
+  { label: '1月', val: 18, max: 60 },
+  { label: '2月', val: 28, max: 60 },
+  { label: '3月', val: 38, max: 60 },
+  { label: '4月', val: 48, max: 60 },
+  { label: '5月\n(今月)', val: 60, max: 60 },
+];
+
+function buildChart() {
+  const chart = document.getElementById('barChart');
+  const COLORS = ['#93c5fd','#60a5fa','#3b82f6','#2563eb','#1e40af'];
+  TREND.forEach((d, i) => {
+    const pct = Math.round((d.val / d.max) * 100);
+    const col = document.createElement('div');
+    col.className = 'bar-col';
+    col.style.height = '100%';
+    col.innerHTML = `
+      <div class="bar" style="height:${pct}%;background:${COLORS[i]};width:100%;position:relative;">
+        <span class="bar-val">${d.val}h</span>
+        <span class="bar-label">${d.label}</span>
+      </div>`;
+    chart.appendChild(col);
+  });
+}
+buildChart();
+
+/* ── Approval Modal ── */
+function openModal(title, article, contextBefore, before, after, shikoDate) {
+  currentAlert = { title, article, shiko: shikoDate || '2026年10月1日' };
+  document.getElementById('modalTitle').textContent = 'AI規程案の確認・承認フロー';
+  document.getElementById('modalSubtitle').textContent = '対象：' + article;
+  document.getElementById('modalDiff').innerHTML = `
+    <p style="margin-bottom:8px;">${article}</p>
+    <p>${contextBefore}
+      <span class="diff-del">${before}</span>
+      <span class="diff-add">${after}</span>
+      。
+    </p>
+    <p style="margin-top:12px;font-size:12px;color:#64748b;">
+      ※ 上記変更のみ。その他の条項に変更はありません。
+    </p>`;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+function closeModalOnBg(e) {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+}
+
+function approveModal() {
+  closeModal();
+  openLawyerModal();
+}
+
+/* ── Lawyer Modal ── */
+let currentAlert = { title: '', article: '', shiko: '' };
+
+function consultLawyer(title, article, shikoDate) {
+  currentAlert = { title, article, shiko: shikoDate || '2026年10月1日' };
+  openLawyerModal();
+}
+
+function openLawyerModal() {
+  const t    = currentAlert.title   || '規程改訂';
+  const ar   = currentAlert.article || '対象規程';
+  const shiko = currentAlert.shiko  || '2026年10月1日';
+  const deadline = shiko
+    .replace('10月1日','7月1日')
+    .replace('9月1日','6月1日')
+    .replace('4月1日','1月15日');
+  document.getElementById('lawyerSubject').value =
+    `【確認依頼】${ar}改訂案のご確認のお願い（${t}）`;
+  document.getElementById('lawyerBody').value =
+    `拝啓　時下ますますご清栄のこととお慶び申し上げます。\n平素より格別のお引き立てを賜り、厚く御礼申し上げます。\n\n下記の件につきまして、ご確認・ご意見をいただきたく、ご連絡差し上げます。\n\n■ 依頼内容：${t}に伴う${ar}の改訂\n■ 改訂箇所：${ar}\n■ 施行予定：${shiko}\n■ 確認期限：${deadline}\n\n添付の改訂案をご確認の上、修正事項等ございましたらご連絡ください。\n何卒よろしくお願い申し上げます。\n\n敬具\n株式会社QTnet　人事部　田中 佑介`;
+  document.getElementById('lawyerDeadline').value = deadline;
+  document.getElementById('attachName').textContent = `${ar}改訂案（AI生成）.pdf`;
+  document.getElementById('lawyerSubtitle').textContent = `対象：${ar}`;
+  document.getElementById('lawyerOverlay').classList.add('open');
+}
+
+function closeLawyerModal() {
+  document.getElementById('lawyerOverlay').classList.remove('open');
+}
+
+function sendLawyer() {
+  closeLawyerModal();
+  const ar = currentAlert.article || '対象規程';
+  const t  = currentAlert.title   || '規程改訂';
+  document.getElementById('draftDocTitle').textContent = `${ar} 改訂 起案書`;
+  document.getElementById('draftTarget').textContent   = ar;
+  document.getElementById('draftDate').textContent     = currentAlert.shiko || '2026年10月1日';
+  document.getElementById('draftReason').textContent   =
+    `${t}への対応として、${ar}の改訂が必要です。AIが関連法令・通達を参照のうえ改訂案を作成し、山田社会保険労務士事務所の確認を経ました。施行日までに社内規程を整備し、従業員への周知を行います。`;
+  document.getElementById('draftOverlay').classList.add('open');
+}
+
+/* ── Draft Modal ── */
+function closeDraftModal() {
+  document.getElementById('draftOverlay').classList.remove('open');
+}
+
+function submitDraft() {
+  closeDraftModal();
+  showToast('✓ 起案を提出しました。承認ルートへ通知しました。');
+}
+
+/* ── History Modal ── */
+const HISTORY = {
+  '就業規則': [
+    { v:'v8.0', date:'2024年1月1日', latest:true, summary:'副業・兼業規定の整備、フレックスタイム制度の拡充',
+      background:'厚生労働省「副業・兼業の促進に関するガイドライン」改訂（2023年7月）に基づき、副業解禁方針を明文化。',
+      basis:'厚労省ガイドライン改訂（2023年7月）', changes:'第37条（副業・兼業）新設、第28条（フレックスタイム）改訂', handler:'田中（人事）/ 山田社労士事務所' },
+    { v:'v7.0', date:'2022年4月1日', summary:'パワハラ防止法対応（ハラスメント防止措置の義務化）',
+      background:'労働施策総合推進法改正により、中小企業にもパワハラ防止措置の義務化が適用されたため。',
+      basis:'労働施策総合推進法 第30条の2改正', changes:'第63条（ハラスメント禁止）改訂、第64条（相談窓口）新設', handler:'佐藤（人事）/ 山田社労士事務所' },
+    { v:'v6.0', date:'2020年4月1日', summary:'同一労働同一賃金対応',
+      background:'パートタイム・有期雇用労働法の施行に伴い、正規・非正規間の待遇差を合理的に説明できるよう規程を整備。',
+      basis:'パートタイム・有期雇用労働法 第8条・第9条', changes:'第52条（均等・均衡待遇）改訂', handler:'山本（人事）/ 山田社労士事務所' },
+    { v:'v5.0', date:'2019年4月1日', summary:'時間外労働の上限規制対応',
+      background:'働き方改革関連法により、時間外労働の上限が法定化（月45h・年360h）されたため規程を改訂。',
+      basis:'労働基準法 第36条改正（2019年4月施行）', changes:'第42条（時間外労働）全面改訂', handler:'田中（人事）/ 山田社労士事務所' }
+  ],
+  '育児・介護休業規程': [
+    { v:'v5.0', date:'2025年4月1日', latest:true, summary:'パパ育休取得率の公表義務対応・取得促進規定の追加',
+      background:'育児・介護休業法改正（2023年4月施行）により、育休取得率の公表義務が300人超企業に拡大。',
+      basis:'育児・介護休業法 第22条の2', changes:'第14条（公表義務）新設、第6条（申請手続き）改訂', handler:'田中（人事）/ 山田社労士事務所' },
+    { v:'v4.0', date:'2022年10月1日', summary:'産後パパ育休（出生時育児休業）制度の創設',
+      background:'育児・介護休業法改正により、子の出生後8週間以内に最大4週間取得できる新制度が創設されたため。',
+      basis:'育児・介護休業法 第9条の2（2022年10月施行）', changes:'第6条の2（産後パパ育休）新設', handler:'佐藤（人事）/ 山田社労士事務所' },
+    { v:'v3.0', date:'2021年1月1日', summary:'育休期間の延長要件明確化（保育園不承諾等）',
+      background:'育児休業の延長（最大2歳）の要件が明確化され、申請手続きの規程整備が必要となったため。',
+      basis:'育児・介護休業法施行規則改正', changes:'第5条第2項（延長要件）改訂', handler:'山本（人事）/ 山田社労士事務所' }
+  ],
+  '賃金規程': [
+    { v:'v6.0', date:'2024年4月1日', latest:true, summary:'定期昇給制度の見直し・評価連動型賃金の導入',
+      background:'人事制度改革の一環として、年功序列型から成果・評価連動型へ移行。',
+      basis:'社内人事制度改革方針（2023年12月取締役会決議）', changes:'第10条（昇給）全面改訂、第11条（評価連動手当）新設', handler:'田中（人事）/ 山田社労士事務所' },
+    { v:'v5.0', date:'2023年4月1日', summary:'最低賃金改定への対応（福岡県）',
+      background:'2022年10月の最低賃金改定（福岡県：853円→900円）に伴い規程上の最低保証額を更新。',
+      basis:'最低賃金法 第4条', changes:'第3条（最低保証基本給）改訂', handler:'佐藤（人事）/ 山田社労士事務所' }
+  ],
+  'テレワーク規程': [
+    { v:'v3.0', date:'2024年10月1日', latest:true, summary:'在宅勤務上限日数の引き上げ（月15日→20日）、サテライトオフィス利用追加',
+      background:'社員の働き方多様化ニーズに対応し、生産性向上と優秀人材確保の観点から制度を拡充。',
+      basis:'社内働き方改革委員会答申（2024年8月）', changes:'第7条（利用上限）改訂、第12条（サテライトオフィス）新設', handler:'田中（人事）' },
+    { v:'v2.0', date:'2021年4月1日', summary:'テレワーク規程の本格整備（試行版から正式版へ）',
+      background:'コロナ禍での試行運用を経て、恒久的な制度として正式に規程化。',
+      basis:'厚労省「テレワークの適切な導入及び実施の推進のためのガイドライン」', changes:'全条文制定', handler:'山本（人事）/ 山田社労士事務所' }
+  ],
+  '転勤旅費規程': [
+    { v:'v4.0', date:'2023年3月1日', latest:false, summary:'引越費用補助上限額の改定（20万円→30万円）',
+      background:'物価上昇・引越費用の高騰を受け、実態に合わせて補助上限額を引き上げ。',
+      basis:'社内制度見直し方針', changes:'第12条（引越費用補助上限）改訂', handler:'田中（人事）' },
+    { v:'v3.0', date:'2019年1月1日', summary:'国内出張日当の見直し',
+      background:'消費税増税対応および近距離出張の実態に合わせた見直し。',
+      basis:'社内制度見直し方針', changes:'第8条（国内日当）改訂', handler:'山本（人事）' }
+  ]
+};
+
+const DEFAULT_HISTORY = [
+  { v:'v2.0', date:'2024年4月1日', latest:true, summary:'定期見直しによる改訂',
+    background:'法令遵守の観点から定期的な見直しを実施。最新の行政通達に基づき表現を整備。',
+    basis:'社内規程管理規則第5条（2年毎見直し）', changes:'表現の整備・軽微な修正', handler:'田中（人事）/ 山田社労士事務所' },
+  { v:'v1.0', date:'2022年4月1日', summary:'規程制定',
+    background:'従来の慣行を明文化し、正式な規程として制定。',
+    basis:'社内規程整備方針', changes:'全条文制定', handler:'山本（人事）/ 山田社労士事務所' }
+];
+
+function openHistory(name) {
+  document.getElementById('historyTitle').textContent = name + '　改訂履歴';
+  document.getElementById('historySubtitle').textContent = 'AIが管理する改訂記録・根拠・背景';
+  const items = HISTORY[name] || DEFAULT_HISTORY;
+  const tl = document.getElementById('historyTimeline');
+  tl.innerHTML = items.map((it, i) => `
+    <div class="history-item">
+      <div class="h-dot-col"><div class="h-dot ${it.latest?'latest':''}">${it.latest?'★':i+1}</div></div>
+      <div class="h-body">
+        <div class="h-version-row">
+          <span class="h-version">${it.v}</span>
+          <span class="h-date">${it.date}</span>
+          ${it.latest ? '<span class="h-latest-badge">最新版</span>' : ''}
+        </div>
+        <div class="h-card">
+          <div class="h-field"><div class="h-field-label">改訂概要</div><div class="h-field-value">${it.summary}</div></div>
+          <div class="h-field"><div class="h-field-label">改訂背景・理由</div><div class="h-field-value">${it.background}</div></div>
+          <div class="h-field"><div class="h-field-label">根拠法令・通達</div><div class="h-field-value blue">${it.basis}</div></div>
+          <div class="h-field"><div class="h-field-label">主な変更箇所</div><div class="h-field-value">${it.changes}</div></div>
+          <div class="h-field"><div class="h-field-label">担当</div><div class="h-field-value">${it.handler}</div></div>
+        </div>
+      </div>
+    </div>`).join('');
+  document.getElementById('historyOverlay').classList.add('open');
+}
+
+function closeHistory() {
+  document.getElementById('historyOverlay').classList.remove('open');
+}
+
+/* ── Toast ── */
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+</script>
+</body>
+</html>
